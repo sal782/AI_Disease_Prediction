@@ -1,0 +1,1 @@
+﻿import joblib, pandas as pd; model = joblib.load("models/disease_model.joblib"); sample = pd.read_csv("data/dataset.csv").drop(columns=["target"]).head(3); print("Predictions:", model.predict(sample)); print("Probabilities:\n", model.predict_proba(sample))
