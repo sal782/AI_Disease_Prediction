@@ -127,16 +127,22 @@ if "admin_authed" not in st.session_state:
 if "history" not in st.session_state:
     st.session_state.history = []
 
-def verify_admin_password(plain: str) -> bool:
-    expected_hash = ""
+import hmac
+
+def get_admin_secret_hash() -> str:
     try:
-        expected_hash = str(st.secrets.get("ADMIN_PASS_SHA256", "")).strip().lower()
+        if "ADMIN_PASS_SHA256" in st.secrets:
+            return str(st.secrets["ADMIN_PASS_SHA256"]).strip().lower().strip('"').strip("'")
     except Exception:
-        expected_hash = ""
+        pass
+    return ""
+
+def verify_admin_password(plain: str) -> bool:
+    expected_hash = get_admin_secret_hash()
     if not expected_hash:
         return False
-    digest = hashlib.sha256(plain.encode("utf-8")).hexdigest().lower()
-    return digest == expected_hash
+    digest = hashlib.sha256((plain or "").encode("utf-8")).hexdigest().lower()
+    return hmac.compare_digest(digest, expected_hash)
 
 @st.cache_resource
 def load_model(path: Path):
@@ -315,7 +321,11 @@ with tab_admin:
                 st.session_state.admin_authed = True
                 st.rerun()
             else:
-                st.error("Invalid password or ADMIN_PASS_SHA256 is not set in Streamlit Secrets.")
+                expected = get_admin_secret_hash()
+                if not expected:
+                    st.error("ADMIN_PASS_SHA256 is not visible to the app yet. Save Secrets (single line) and reboot.")
+                else:
+                    st.error(f"Invalid password (loaded secret length: {len(expected)}).")
     else:
         c_top1, c_top2 = st.columns([3, 1])
         c_top1.success(f"Signed in as Admin ({OWNER_NAME})")
